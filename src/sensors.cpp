@@ -17,17 +17,24 @@ static float remoteTempF = NAN;
 static float remoteRh = NAN;
 static unsigned long remoteLastReportMs = 0;
 static bool remoteEverReported = false;
+static bool remoteForcedStale = false; // console `remote stale`; cleared by the next report
 
 void sensors_injectRemote(float tempF, float rhPct) {
   remoteTempF = tempF;
   remoteRh = rhPct;
   remoteLastReportMs = millis();
   remoteEverReported = true;
+  remoteForcedStale = false;
   logEvent("remote report: %.1fF %.0f%%RH", tempF, rhPct);
 }
 
+void sensors_expireRemote() {
+  remoteForcedStale = true;
+  logEvent("remote probe marked stale (console)");
+}
+
 bool sensors_remoteFresh() {
-  return remoteEverReported &&
+  return remoteEverReported && !remoteForcedStale &&
          (millis() - remoteLastReportMs) < REMOTE_SENSOR_STALE_MINS * 60000UL;
 }
 

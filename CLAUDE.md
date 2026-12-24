@@ -16,6 +16,11 @@ A single-zone HVAC thermostat on Olimex hardware: an **ESP32-C6-EVB** main board
 - `scripts/docker-build.sh -e zigbee_spike` — Phase 6 feasibility spike: Zigbee coordinator + WiFi on one C6 (own partition table — flashing it erases NVS/LittleFS; `zigbee_spike_baseline` is the same sketch without the ZBOSS stack, for size comparison). Findings in ROADMAP.md Phase 6.
 - `scripts/docker-build.sh -t clean` — clean build artifacts
 - `scripts/native-test.sh` — native tests in Docker (no board): see Testing below
+- `scripts/docker-build.sh -e hvac_rollback_test` — main firmware plus one deliberately failing self-test, for proving rollback on the bench (CI attaches it to each release as `rollback-test.bin`; devices only download `firmware.bin`)
+- `scripts/flash.sh [-e ENV] [-p PORT] [--no-build] [--factory]` — macOS/Linux twin of `flash.ps1` (host needs only `esptool`)
+- `scripts/console.py [cmd ...]` — macOS/Linux serial console (pyserial, RTS held low before open); with commands it sends them and prints ~5 s of replies, so agents can drive the console non-interactively
+
+The bench procedure (flash, probe, control, outage, updates, rollback, soak) is `docs/BENCH_TEST.md`; console `remote stale` simulates a probe outage without the 90-min wait.
 
 After the first USB flash, the main firmware updates itself over WiFi from the `wip-latest` release CI publishes (see `ota.cpp`); USB stays the recovery path.
 
@@ -23,7 +28,7 @@ After the first USB flash, the main firmware updates itself over WiFi from the `
 
 - `scripts/build.ps1 [-Env <name>] [-Target <t>]` — same Docker build, Windows-safe paths
 - `scripts/flash.ps1 [-Env <name>] [-Port COM3] [-NoBuild]` — build then flash over USB
-- `scripts/monitor.ps1 [-Port COM3] [-Seconds N]` — serial monitor with RTS held deasserted
+- `scripts/monitor.ps1 [-Port COM3] [-Seconds N] [-Send 'cmd1','cmd2']` — serial monitor with RTS held deasserted; `-Send` runs console commands and captures the replies
 - `scripts/native-test.ps1` — native tests
 
 The script builds the `.devcontainer/` image and runs `pio run` inside it. Platform/toolchain downloads persist in the `platformio-cache` named Docker volume, which the VS Code devcontainer shares. A warm-cache build takes seconds; a cold one downloads ~1 GB first.
@@ -37,7 +42,7 @@ Serial monitor is 115200 baud. **Never assert RTS on the C6's USB serial port.**
 
 `platformio.ini` sets `-DARDUINO_USB_MODE=1 -DARDUINO_USB_CDC_ON_BOOT=1` in `[env]`. These are load-bearing, not cosmetic: the `esp32-c6-devkitc-1` board def sets neither, and the core only instantiates the USB CDC `Serial` when **both** are defined (`HWCDC.cpp`: `#if ARDUINO_USB_MODE && ARDUINO_USB_CDC_ON_BOOT`). Without them `Serial` is UART0 on GPIO16/17, which is not wired to the EVB's USB-C — the console REPL silently produces no output at all. Because CDC is enabled, `setup()` must also call `Serial.setTxTimeoutMs(0)`, or Serial writes block once the TX ring fills with no host draining it, stalling the control loop with relays energized.
 
-The platform is pinned in `platformio.ini` to a specific pioarduino release (the official `platformio/espressif32` platform has no C6 support — do not switch back to it). The three envs share `src/` via `build_src_filter`; each includes exactly one file with `setup()`/`loop()`. Defining `build_src_filter` *replaces* the default `+<*>`, so the main env's filter must exclude **every** standalone sketch — currently `+<*> -<main-relay-test.cpp> -<main-blank.cpp>`. Add a new exclusion line here whenever you add another standalone sketch, or the build breaks on duplicate `setup()`/`loop()`.
+The platform is pinned in `platformio.ini` to a specific pioarduino release (the official `platformio/espressif32` platform has no C6 support — do not switch back to it). The envs share `src/` via `build_src_filter` (`hvac_rollback_test` `extends` the main env, adding only `-DOTA_ROLLBACK_TEST`); each includes exactly one file with `setup()`/`loop()`. Defining `build_src_filter` *replaces* the default `+<*>`, so the main env's filter must exclude **every** standalone sketch — currently `+<*> -<main-relay-test.cpp> -<main-blank.cpp>`. Add a new exclusion line here whenever you add another standalone sketch, or the build breaks on duplicate `setup()`/`loop()`.
 
 **Testing.** Two layers, same suite:
 - **On-device**: `runTests()` (in `src/hvac_tests.cpp`) runs from `setup()` on every boot, prints results to serial, and returns the failure count (a just-installed WiFi update with any failure rolls back — see `ota.cpp`). Count failures through `test()`. To add a unit test, add a function to `hvac_tests.cpp` and call it from `runTests()`.

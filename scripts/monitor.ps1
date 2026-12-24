@@ -22,6 +22,8 @@
   scripts\monitor.ps1 -Seconds 20        # bounded capture, useful for scripting
 .EXAMPLE
   scripts\monitor.ps1 -Match 'cycle|FAIL'
+.EXAMPLE
+  scripts\monitor.ps1 -Send 'status','sensors' -Seconds 5   # run console commands, capture replies
 #>
 [CmdletBinding()]
 param(
@@ -29,7 +31,8 @@ param(
     [int]$Baud = 115200,
     [int]$Seconds = 0,          # 0 = run until Ctrl-C
     [string]$Match,             # optional regex filter
-    [switch]$Timestamp
+    [switch]$Timestamp,
+    [string[]]$Send             # console commands to send once the port is open
 )
 
 $ErrorActionPreference = 'Stop'
@@ -53,7 +56,12 @@ try {
     throw "Could not open ${Port}: $_"
 }
 
+if ($Send -and $Seconds -le 0) { $Seconds = 5 } # bounded capture when scripting
 Write-Host "Monitoring $Port at $Baud (RTS deasserted). Ctrl-C to stop." -ForegroundColor Cyan
+foreach ($cmd in $Send) {
+    $sp.Write("$cmd`n")
+    Start-Sleep -Milliseconds 300 # let one reply finish before the next command
+}
 $sw = [System.Diagnostics.Stopwatch]::StartNew()
 try {
     while ($Seconds -le 0 -or $sw.Elapsed.TotalSeconds -lt $Seconds) {

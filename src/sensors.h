@@ -23,6 +23,9 @@ bool sensors_hasEverHadData();    // any indoor source has ever produced a readi
 // tempF in Fahrenheit; pass NAN for rhPct if the probe has no humidity.
 void sensors_injectRemote(float tempF, float rhPct);
 bool sensors_remoteFresh();       // a remote report exists and is not stale
+// Bench/outage testing: treat the current report as stale right now instead
+// of after REMOTE_SENSOR_STALE_MINS. The next real report clears it.
+void sensors_expireRemote();
 
 // Outdoor feeds, priority-ordered: a fresh LOCAL probe report (Zigbee via
 // Zigbee2MQTT later; console `outdoor` today) always outranks the weather API.

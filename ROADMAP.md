@@ -39,7 +39,7 @@ agent-made ones) reach the thermostat over WiFi, with USB as the fallback.
 - [x] Trial boot with automatic rollback (self-tests, 5 min uptime, WiFi reached); rolled-back builds are never auto-retried
 - [x] Partition table: app slots 1.5 → 1.75 MB for the TLS stack, LittleFS 832 → 320 KB, NVS offset kept; `boot_app0` moved out of NVS
 - [x] USB recovery keeps NVS (`flash.ps1` writes parts; `-Factory` for a full wipe)
-- [ ] First USB flash of this build on the real board, then prove on hardware: auto-install of a CI build, web upload, and a deliberate rollback (a build that fails a self-test)
+- [ ] Bench test on the real board, following `docs/BENCH_TEST.md` (USB flash, Zigbee probe, control decisions, outage via `remote stale`, dashboard, HA, auto-install, rollback with `rollback-test.bin`, USB recovery, 24–48 h soak). Agent-drivable: `scripts/flash.sh` / `console.py` (macOS/Linux) and `monitor.ps1 -Send` (Windows)
 - [ ] Report update results somewhere an agent can read without LAN access (today: dashboard, console, MQTT `sw` version only)
 
 **Flash budget** (revisit when the app slot passes ~90%; CI's size report warns at 92%): firmware.bin is ~85% of its 1.75 MB slot as of r16. Settings don't count against it: they live in NVS (32 KB, roughly 5–10% used by schedule, learned rates, health counters and network settings). Levers, cheapest first: drop ArduinoOTA + mDNS now that pull and upload cover it (~45 KB); move the updater onto the HTTPClient already linked for weather (~40 KB); pin GitHub's root CAs instead of the full IDF bundle (~60 KB, but a GitHub CA change then breaks updates until a USB flash). Native Zigbee/Matter/BLE stacks do not fit alongside dual OTA slots.

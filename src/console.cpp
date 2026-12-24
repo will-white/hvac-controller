@@ -88,6 +88,7 @@ static void printHelp() {
     "Commands:\n"
     "  status | sensors | inputs | relays | log [file] | i2c | health [reset filter|counters]\n"
     "  remote <tempF> [rh]         (emulate an indoor wireless probe report, honors staleness)\n"
+    "  remote stale                (outage test: treat the probe as stale until its next report)\n"
     "  outdoor <tempF>             (emulate the outdoor probe; outranks the weather feed)\n"
     "  mode <off|heat|cool|auto>   vacation <on|off>\n"
     "  hold <heatF> <coolF> [hours] | hold off\n"
@@ -168,6 +169,10 @@ static void handleLine(char* line) {
       sensors_remoteFresh() ? "fresh" : "none/stale",
       ds18b20_present() ? "present" : "absent", ds18b20_tempF(),
       sensors_indoorPresent() ? "present" : "absent");
+  }
+  else if (!strcmp(cmd, "remote") && a1 && !strcmp(a1, "stale")) {
+    sensors_expireRemote();
+    Serial.println("Probe marked stale until its next report (outage test). Indoor source is now the fallback, if any.");
   }
   else if (!strcmp(cmd, "remote") && a1) {
     // Emulate a wireless probe report end-to-end (goes through staleness logic,

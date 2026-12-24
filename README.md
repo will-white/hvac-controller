@@ -31,7 +31,7 @@ This project is a feature-rich, single-zone HVAC thermostat built on the ESP32-C
 
 ## Connectivity
 
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for a diagram of how the thermostat, sensors, home server and HVAC equipment connect.
+Before installing at the furnace, run the bench test in [docs/BENCH_TEST.md](docs/BENCH_TEST.md). See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for a diagram of how the thermostat, sensors, home server and HVAC equipment connect.
 
 With WiFi configured, the controller exposes (each independently opt-in via `secrets.h`):
 

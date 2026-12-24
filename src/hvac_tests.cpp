@@ -211,6 +211,11 @@ int runTests() {
   testPerformanceLearning();
   testOtaHelpers();
   testWiredSensor();
+#ifdef OTA_ROLLBACK_TEST
+  // hvac_rollback_test env only: proves that a WiFi update which fails its
+  // self-tests is reverted. Never published to the update channel.
+  test("    ROLLBACK TEST BUILD: deliberate failure", false);
+#endif
   // ... call other test suites ...
 
   performance = savedPerformance;

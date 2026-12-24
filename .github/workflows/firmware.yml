@@ -60,6 +60,9 @@ jobs:
       - name: Build main firmware
         run: scripts/docker-build.sh -e hvac_controller
 
+      - name: Build rollback-test firmware
+        run: scripts/docker-build.sh -e hvac_rollback_test
+
       - name: Size report
         run: |
           B=.pio/build/hvac_controller
@@ -97,8 +100,9 @@ jobs:
           printf '{"sha": "%s", "version": "%s", "size": %d}\n' \
             "$SHA" "$VER" "$(stat -c %s $B/firmware.bin)" > manifest.json
           cp $B/firmware.bin $B/firmware.factory.bin $B/bootloader.bin $B/partitions.bin .
+          cp .pio/build/hvac_rollback_test/firmware.bin rollback-test.bin
           gh release delete wip-latest --cleanup-tag --yes || true
           gh release create wip-latest --prerelease --target "$GITHUB_SHA" \
             --title "wip $VER" \
-            --notes "Automatic build of ${GITHUB_SHA::7} from wip. The thermostat installs firmware.bin from here (AUTO update mode). USB recovery: scripts/flash.ps1 -NoBuild with these files in .pio/build/hvac_controller/." \
-            firmware.bin firmware.factory.bin bootloader.bin partitions.bin manifest.json
+            --notes "Automatic build of ${GITHUB_SHA::7} from wip. The thermostat installs firmware.bin from here (AUTO update mode). USB recovery: scripts/flash.ps1 -NoBuild with these files in .pio/build/hvac_controller/. rollback-test.bin fails its self-tests on purpose: upload it via /update on the bench to watch a rollback; it is never installed automatically." \
+            firmware.bin firmware.factory.bin bootloader.bin partitions.bin manifest.json rollback-test.bin
