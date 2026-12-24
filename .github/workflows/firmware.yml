@@ -49,19 +49,13 @@ jobs:
           sudo sysctl -w vm.mmap_rnd_bits=28
           scripts/native-test.sh
 
-      - name: Build standalone sketches
-        run: |
-          scripts/docker-build.sh -e test_relays
-          scripts/docker-build.sh -e blank
-
-      # Last on purpose: its pre-script creates src/fw_version.h, and a new
-      # header in src/ changes PlatformIO's project checksum, which wipes all
-      # of .pio/build on the next `pio run` (taking this env's output with it).
-      - name: Build main firmware
-        run: scripts/docker-build.sh -e hvac_controller
-
-      - name: Build rollback-test firmware
-        run: scripts/docker-build.sh -e hvac_rollback_test
+      # One pio invocation for every env, on purpose: scripts/version.py
+      # creates src/fw_version.h during the main build, and a new header in
+      # src/ changes PlatformIO's project checksum, which wipes ALL of
+      # .pio/build at the start of the next `pio run`. One run checks the
+      # checksum once, so no env's output is lost, whatever the order.
+      - name: Build firmware (all envs)
+        run: scripts/docker-build.sh -e test_relays -e blank -e hvac_controller -e hvac_rollback_test
 
       - name: Size report
         run: |
