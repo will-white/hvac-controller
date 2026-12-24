@@ -155,6 +155,10 @@ svg text { font-family: var(--font-body); fill: var(--ink); }
     <g class="node planned"><rect x="1025" y="300" width="145" height="80" rx="7"/>
       <text class="t" x="1097" y="324">SHT4x</text><text class="s" x="1097" y="343">I²C 0x44</text><text class="s" x="1097" y="360">local fallback</text></g>
 
+    <path class="e wire" d="M985,440 H1025" marker-start="url(#a-wire)"/>
+    <g class="node planned"><rect x="1025" y="408" width="145" height="64" rx="7"/>
+      <text class="t" x="1097" y="430">DS18B20</text><text class="s" x="1097" y="447">1-Wire · GPIO0</text><text class="s" x="1097" y="463">old stat spot</text></g>
+
     <!-- HVAC equipment -->
     <g class="node"><rect x="680" y="690" width="115" height="50" rx="7"/>
       <text class="t" x="737" y="711">Furnace</text><text class="s" x="737" y="729">W · heat</text></g>

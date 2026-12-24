@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include "nvs_flash.h"
 #include "config.h"
+#include "ds18b20.h"
 #include "events.h"
 #include "health.h"
 #include "hvac_logic.h"
@@ -161,9 +162,11 @@ static void handleLine(char* line) {
   if (!strcmp(cmd, "help") || !strcmp(cmd, "?")) { printHelp(); }
   else if (!strcmp(cmd, "status")) { printStatus(); }
   else if (!strcmp(cmd, "sensors")) {
-    Serial.printf("indoor %.1fF | outdoor %.1fF (%s) | rh %.1f%% | remote %s | SHT4x %s\n",
-      readTemperature(), readOutdoorTemperature(), sensors_outdoorSource(), readHumidity(),
+    Serial.printf("indoor %.1fF (%s) | outdoor %.1fF (%s) | rh %.1f%% | remote %s | wired %s %.1fF | SHT4x %s\n",
+      readTemperature(), indoorSourceName(sensors_indoorSource()),
+      readOutdoorTemperature(), sensors_outdoorSource(), readHumidity(),
       sensors_remoteFresh() ? "fresh" : "none/stale",
+      ds18b20_present() ? "present" : "absent", ds18b20_tempF(),
       sensors_indoorPresent() ? "present" : "absent");
   }
   else if (!strcmp(cmd, "remote") && a1) {

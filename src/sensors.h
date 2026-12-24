@@ -2,11 +2,19 @@
 #define SENSORS_H
 
 // Sensor abstraction. Indoor read order per value: unit-test mock
-// (g_isTesting) → console sim override → fresh remote report → local SHT4x
-// (optional fallback) → NAN. NAN is the honest "no data" answer; the control
+// (g_isTesting) → console sim override → fresh remote report → wired DS18B20
+// (ds18b20.cpp) → local SHT4x (optional fallback) → NAN. Humidity comes only
+// from the probe or the SHT4x. NAN is the honest "no data" answer; the control
 // layer distinguishes "never commissioned" (waits quietly) from "sensor died"
 // (faults).
-void sensors_begin();
+enum IndoorSource { INDOOR_NONE, INDOOR_PROBE, INDOOR_WIRED, INDOOR_SHT4X };
+
+void sensors_begin();             // also starts the DS18B20
+IndoorSource sensors_indoorSource(); // which source the last indoor read used
+const char* indoorSourceName(IndoorSource s); // "probe" | "wired" | "sht4x" | "none"
+// Pure source selection (boot-tested): fills *outF, NAN when nothing is usable.
+IndoorSource sensors_pickIndoor(bool remoteFresh, float remoteF, float wiredF, float sht4xF,
+                                float* outF);
 bool sensors_indoorPresent();     // local SHT4x detected
 bool sensors_hasEverHadData();    // any indoor source has ever produced a reading
 

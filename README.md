@@ -87,7 +87,23 @@ Connected via UEXT (**SDA = GPIO6, SCL = GPIO7**), default address **0x21**. Rel
 
 ### Sensing
 
-Primary indoor sensing is **remote wireless probes** (Zigbee Aqara temperature/humidity sensors, per the roadmap: first via a Zigbee2MQTT bridge, later possibly with the C6 as native Zigbee coordinator on its 802.15.4 radio). The firmware side is already in place: `sensors_injectRemote()` accepts reports from any transport and applies a staleness window (90 min, covering Aqara's hourly heartbeat), and the console `remote` command emulates a report for bench work. An SHT4x on the UEXT I²C bus is supported as an *optional* wired local fallback. An **outdoor** Zigbee probe is supported the same way (`sensors_injectOutdoorProbe()`, console `outdoor`): while its report is fresh (90 min) it outranks the weather API, which serves as fallback. Until any indoor probe has reported, the controller waits quietly with relays off rather than faulting.
+Primary indoor sensing is **remote wireless probes** (Zigbee Aqara temperature/humidity sensors, per the roadmap: first via a Zigbee2MQTT bridge, later possibly with the C6 as native Zigbee coordinator on its 802.15.4 radio). The firmware side is already in place: `sensors_injectRemote()` accepts reports from any transport and applies a staleness window (90 min, covering Aqara's hourly heartbeat), and the console `remote` command emulates a report for bench work. When the probe goes quiet (hub, broker or WiFi down), a **wired DS18B20** takes over (see below); an SHT4x on the UEXT I²C bus is also supported, but only makes sense when the controller itself sits in the living space. An **outdoor** Zigbee probe is supported the same way (`sensors_injectOutdoorProbe()`, console `outdoor`): while its report is fresh (90 min) it outranks the weather API, which serves as fallback. Until any indoor probe has reported, the controller waits quietly with relays off rather than faulting.
+
+### Wired fallback sensor (DS18B20)
+
+The controller lives at the furnace, so a sensor on the board would read the furnace room. Instead, a DS18B20 sits where the old wall thermostat was and reaches the controller over the old thermostat cable. If the Zigbee probe goes quiet, control continues on the wired reading, including freeze protection. Indoor order: fresh Zigbee probe → DS18B20 → SHT4x → no reading (equipment held off until one returns).
+
+| DS18B20 wire | EVB EXT1 pin |
+|---|---|
+| VDD (red) | pin 2, +3.3V |
+| GND (black) | pin 3, GND |
+| DQ / data (yellow) | pin 5, **GPIO0** (`DS18B20_PIN` in `config.h`) |
+
+Plus a **4.7 kΩ pull-up from DQ to 3.3V** at the controller end (use 2.2 kΩ if the cable run is long, roughly over 15 m). EXT1 ships unpopulated: solder a 10-pin header, or the three wires, to the pads. Use the 3-wire (powered) connection, not parasite power.
+
+> **Before connecting the old thermostat cable: disconnect it from the furnace at both ends.** While the wall thermostat was in service, that cable carried 24VAC from the furnace's R/C terminals. 24VAC on a 3.3V GPIO destroys the ESP32. Unhook every conductor from the furnace control board and the wall plate, cap the ones you don't use, and check with a meter that the three you use show no voltage before they touch EXT1.
+
+Mount the DS18B20 on the wall in the room (a probe in a small vented cover on the old thermostat plate works), not inside the wall cavity, which reads the wall temperature. Its accuracy is ±0.5 °C. `DS18B20_OFFSET_F` in `config.h` trims a constant error against a reference thermometer. The console `sensors` command and the dashboard show which source is in use ("probe", "wired", "sht4x" or "none"), and the event log records every switch.
 
 ### Other EVB I/O (available, not yet used)
 

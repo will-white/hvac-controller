@@ -6,7 +6,9 @@
 #include "main.h"
 #include "hvac_logic.h"
 #include "health.h"
+#include "ds18b20.h"
 #include "ota.h"
+#include "sensors.h"
 #include "setpoints.h"
 #include "utils.h"
 
@@ -150,6 +152,45 @@ void testOtaHelpers() {
   test("    6. Rejects another chip's image", !ota_isAppImage(img, sizeof(img)));
 }
 
+// Builds a DS18B20 scratchpad around a raw temperature, with a valid CRC.
+static void makeScratchpad(uint8_t sp[9], int16_t raw, uint8_t config) {
+  uint8_t init[8] = {(uint8_t)(raw & 0xFF), (uint8_t)((raw >> 8) & 0xFF), 0x4B, 0x46, config, 0xFF, 0x0C, 0x10};
+  memcpy(sp, init, 8);
+  sp[8] = ds18b20_crc8(sp, 8);
+}
+
+void testWiredSensor() {
+  Serial.println("  --- Testing Wired Sensor (DS18B20) + Source Order ---");
+  // Maxim AN27's worked example: ROM 02 1C B8 01 00 00 00 has CRC A2.
+  const uint8_t rom[7] = {0x02, 0x1C, 0xB8, 0x01, 0x00, 0x00, 0x00};
+  test("    1. CRC-8 matches Maxim's published example", ds18b20_crc8(rom, 7) == 0xA2);
+  uint8_t sp[9];
+  float c = 0;
+  makeScratchpad(sp, 0x0191, 0x7F); // datasheet: 0191h = +25.0625 C
+  test("    2. Decodes +25.0625 C", ds18b20_decode(sp, &c) && fabs(c - 25.0625f) < 0.001f);
+  makeScratchpad(sp, (int16_t)0xFF5E, 0x7F); // datasheet: FF5Eh = -10.125 C
+  test("    3. Decodes -10.125 C", ds18b20_decode(sp, &c) && fabs(c + 10.125f) < 0.001f);
+  makeScratchpad(sp, 0x0550, 0x7F);
+  test("    4. Rejects the 85 C power-on value", !ds18b20_decode(sp, &c));
+  uint8_t zeros[9] = {0};
+  test("    5. Rejects an all-zero read (stuck line passes CRC)", !ds18b20_decode(zeros, &c));
+  makeScratchpad(sp, 0x0191, 0x7F);
+  sp[0] ^= 0x01;
+  test("    6. Rejects a corrupted read (CRC)", !ds18b20_decode(sp, &c));
+  makeScratchpad(sp, 0x0197, 0x1F); // 9-bit mode: low 3 bits undefined
+  test("    7. Masks undefined bits at 9-bit resolution", ds18b20_decode(sp, &c) && fabs(c - 25.0f) < 0.001f);
+
+  float f;
+  test("    8. Fresh probe wins over the wired sensor",
+       sensors_pickIndoor(true, 70.0f, 68.0f, 75.0f, &f) == INDOOR_PROBE && fabs(f - 70.0f) < 0.01f);
+  test("    9. Stale probe falls back to the wired sensor",
+       sensors_pickIndoor(false, 70.0f, 68.0f, 75.0f, &f) == INDOOR_WIRED && fabs(f - 68.0f) < 0.01f);
+  test("   10. No wired reading falls back to the SHT4x",
+       sensors_pickIndoor(false, 70.0f, NAN, 75.0f, &f) == INDOOR_SHT4X && fabs(f - 75.0f) < 0.01f);
+  test("   11. Nothing usable gives NAN",
+       sensors_pickIndoor(false, 70.0f, NAN, NAN, &f) == INDOOR_NONE && isnan(f));
+}
+
 int runTests() {
   g_isTesting = true;
   g_testFailures = 0;
@@ -169,6 +210,7 @@ int runTests() {
   testOptoProofRules();
   testPerformanceLearning();
   testOtaHelpers();
+  testWiredSensor();
   // ... call other test suites ...
 
   performance = savedPerformance;

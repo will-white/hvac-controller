@@ -10,7 +10,7 @@
 
 SRC := ../../src
 BUILD := build
-FW := console events health hvac_logic hvac_tests inputs learning main \
+FW := console ds18b20 events health hvac_logic hvac_tests inputs learning main \
       netconfig ota_util relays sensors setpoints status_led
 TESTS := native_shim stubs scenarios test_main
 

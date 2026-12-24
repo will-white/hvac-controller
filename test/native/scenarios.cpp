@@ -3,6 +3,7 @@
 // ticks — which the on-device unit suite can't do at boot.
 #include <Arduino.h>
 #include "config.h"
+#include "ds18b20.h"
 #include "hvac_logic.h"
 #include "hvac_tests.h"
 #include "main.h"
@@ -15,6 +16,10 @@ void resetHvacState();
 void setMockTime(int month, int day, int dayOfWeek, int hour, int min);
 void advanceMockMillis(unsigned long ms);
 void setMockSensors(float indoorF, float outdoorF);
+
+// Simulated DS18B20 on the stub 1-Wire bus (stubs.cpp).
+void native_fakeDsPlug(bool present);
+void native_fakeDsSetC(float c);
 
 static int failures = 0;
 
@@ -130,6 +135,41 @@ static void compressorMinOffAfterFaultReset() {
   check("4. then cools again", coolOn());
 }
 
+// Drives the driver's own poll cycle on real (shim) millis: each poll
+// collects the previous conversion and starts the next.
+static void pollWired(int polls) {
+  for (int i = 0; i < polls; i++) {
+    native_advanceMillis(CONTROL_INTERVAL_MS);
+    ds18b20_poll();
+  }
+}
+
+static void wiredSensorLifecycle() {
+  printf("  --- Wired DS18B20: hot-plug, 3-strike loss, recovery ---\n");
+  pollWired(3);
+  check("1. nothing on the bus: no reading", isnan(ds18b20_tempF()) && !ds18b20_present());
+  native_fakeDsSetC(20.5f); // 68.9 F
+  native_fakeDsPlug(true);
+  pollWired(1);
+  check("2. plugged in while running: detected on the next poll", ds18b20_present());
+  pollWired(1);
+  check("3. first reading one poll later (conversion collected)",
+        fabs(ds18b20_tempF() - 68.9f) < 0.05f && ds18b20_everRead());
+  native_fakeDsSetC(21.0f);
+  pollWired(1);
+  check("4. tracks a change within one poll", fabs(ds18b20_tempF() - 69.8f) < 0.05f);
+  native_fakeDsPlug(false);
+  pollWired(2);
+  check("5. two failed reads keep the last good value", fabs(ds18b20_tempF() - 69.8f) < 0.05f);
+  pollWired(1);
+  check("6. third failed read drops it to NAN", isnan(ds18b20_tempF()));
+  native_fakeDsPlug(true);
+  pollWired(2);
+  check("7. reconnected: reading recovers", fabs(ds18b20_tempF() - 69.8f) < 0.05f);
+  native_fakeDsPlug(false);
+  pollWired(3); // leave the bus empty for anything that runs after
+}
+
 int runScenarios() {
   failures = 0;
   printf("\n--- Native scenario tests ---\n");
@@ -138,6 +178,7 @@ int runScenarios() {
   compressorMinOffAcrossOutage();
   implausibleReadingStillLatches();
   compressorMinOffAfterFaultReset();
+  wiredSensorLifecycle();
   g_isTesting = false;
   printf("--- Native scenarios complete: %d failure(s) ---\n", failures);
   return failures;

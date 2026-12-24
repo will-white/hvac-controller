@@ -4,6 +4,7 @@
 #include <cmath>
 #include "config.h"
 #include "console.h"
+#include "ds18b20.h"
 #include "events.h"
 #include "hvac_tests.h"
 #include "main.h"
@@ -118,6 +119,29 @@ static void refresh() {
   }
 }
 
+// Pure: which indoor source wins this tick. Fresh probe > wired DS18B20 >
+// local SHT4x > none.
+IndoorSource sensors_pickIndoor(bool remoteFresh, float remoteF, float wiredF, float sht4xF,
+                                float* outF) {
+  if (remoteFresh && !isnan(remoteF)) { *outF = remoteF; return INDOOR_PROBE; }
+  if (!isnan(wiredF)) { *outF = wiredF; return INDOOR_WIRED; }
+  if (!isnan(sht4xF)) { *outF = sht4xF; return INDOOR_SHT4X; }
+  *outF = NAN;
+  return INDOOR_NONE;
+}
+
+const char* indoorSourceName(IndoorSource s) {
+  switch (s) {
+    case INDOOR_PROBE: return "probe";
+    case INDOOR_WIRED: return "wired";
+    case INDOOR_SHT4X: return "sht4x";
+    default:           return "none";
+  }
+}
+
+static IndoorSource lastIndoorSource = INDOOR_NONE;
+IndoorSource sensors_indoorSource() { return lastIndoorSource; }
+
 void sensors_begin() {
   // Probe: soft-reset command answered = sensor present.
   Wire.beginTransmission(SHT4X_I2C_ADDRESS);
@@ -130,22 +154,29 @@ void sensors_begin() {
     Serial.println("No local SHT4x (optional). Primary sensing is remote probe reports;"
                    " on the bench use console 'remote <tempF>' or 'sim temp <F>'.");
   }
+  ds18b20_begin();
 }
 
 bool sensors_indoorPresent() { return sht4xPresent; }
 
-bool sensors_hasEverHadData() { return remoteEverReported || sht4xEverRead; }
+bool sensors_hasEverHadData() { return remoteEverReported || sht4xEverRead || ds18b20_everRead(); }
 
 float readTemperature() {
   if (g_isTesting) return g_mockIndoorTempF;
   float simF;
   if (console_simTemp(simF)) return (tempUnit == FAHRENHEIT) ? simF : fahrenheitToCelsius(simF);
-  if (sensors_remoteFresh() && !isnan(remoteTempF)) {
-    return (tempUnit == FAHRENHEIT) ? remoteTempF : fahrenheitToCelsius(remoteTempF);
+  ds18b20_poll(); // every tick, so its reading is current the moment the probe drops out
+  bool remoteFresh = sensors_remoteFresh();
+  if (!remoteFresh) refresh(); // SHT4x only measures when it might be used
+  float sht4xF = isnan(lastTempC) ? NAN : celsiusToFahrenheit(lastTempC);
+  float f;
+  IndoorSource src = sensors_pickIndoor(remoteFresh, remoteTempF, ds18b20_tempF(), sht4xF, &f);
+  if (src != lastIndoorSource) {
+    logEvent("indoor source: %s -> %s", indoorSourceName(lastIndoorSource), indoorSourceName(src));
+    lastIndoorSource = src;
   }
-  refresh();
-  if (isnan(lastTempC)) return NAN;
-  return (tempUnit == FAHRENHEIT) ? celsiusToFahrenheit(lastTempC) : lastTempC;
+  if (isnan(f)) return NAN;
+  return (tempUnit == FAHRENHEIT) ? f : fahrenheitToCelsius(f);
 }
 
 float readOutdoorTemperature() {

@@ -91,7 +91,8 @@ agent-made ones) reach the thermostat over WiFi, with USB as the fallback.
 - [x] Native test harness (`scripts/native-test.sh`): logic modules + the on-device suite + multi-tick scenario tests under g++ ASan/UBSan; runs in CI before anything is published
 - [x] LED blink-codes for fault classes (EVB user LED GPIO8: fault/lockout/service/health/heartbeat patterns)
 - [x] **Hub-outage resilience, part 1**: a stale probe with no local sensor no longer latches a FAULT; `indoorReadingMissing` holds equipment off and control resumes by itself on the next report (scenario-tested). Also fixed: the fault/lockout paths now record off-times (compressor min-off held across `reset fault`), and an implausible reading cuts the relays on the same tick instead of 5 s later.
-- [ ] **Hub-outage resilience, part 2**: a local fallback sensor so a long outage still gets freeze protection. Choice depends on where the controller mounts: an SHT4x on a short pigtail outside the enclosure if it sits in the living space; a DS18B20 (1-Wire, long cable runs, e.g. over the old thermostat wire) if it sits at the air handler. A board-mounted SHT4x near the furnace would steer the house by furnace-room air.
+- [x] **Hub-outage resilience, part 2 (firmware)**: the controller mounts at the furnace, so the fallback is a DS18B20 at the old wall-thermostat spot over the old thermostat cable (GPIO0 on EXT1). Non-blocking driver, validated readings, hot-plug, fallback order probe → wired → SHT4x; unit- and scenario-tested against a simulated bus. Wiring guide in README (disconnect the old cable from the furnace's 24VAC first).
+- [ ] **Hub-outage resilience, part 2 (install)**: solder EXT1, wire the DS18B20 + 4.7k pull-up, set `DS18B20_OFFSET_F` against a reference thermometer, confirm `sensors` shows "wired" when the probe is stale (e.g. stop Zigbee2MQTT).
 
 ## Phase 6 — Differentiators
 

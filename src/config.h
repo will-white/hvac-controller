@@ -120,7 +120,17 @@ const uint8_t MODIO2_I2C_ADDRESS    = 0x21;
 // single missed report before the system falls back / faults).
 const unsigned long REMOTE_SENSOR_STALE_MINS = 90;
 // Optional local fallback: Sensirion SHT4x (temp + RH) on UEXT I2C, addr 0x44.
+// Board-level only: with the controller at the furnace it would read the
+// furnace room, so this install uses the wired DS18B20 below instead.
 const uint8_t SHT4X_I2C_ADDRESS     = 0x44;
+// Wired fallback: DS18B20 at the old wall-thermostat spot over the old
+// thermostat cable (3-wire: 3.3V, GND, data; 4.7k pull-up data->3.3V, 2.2k for
+// long runs). GPIO0 = EXT1 pin 5, next to 3.3V (pin 2) and GND (pin 3); the
+// EVB manual lists it as free and it is not a strapping pin. -1 disables.
+// Indoor read order: fresh Zigbee probe -> DS18B20 -> SHT4x -> no reading.
+const int           DS18B20_PIN            = 0;
+const float         DS18B20_OFFSET_F       = 0.0;   // calibration trim, added to every reading
+const unsigned long DS18B20_CONVERSION_MS  = 800;   // 12-bit conversion is 750 ms max
 
 // -- ESP32-C6-EVB other I/O --
 // User/boot button BUT1=GPIO9, UART0 (ESP-PROG)=GPIO16/17.

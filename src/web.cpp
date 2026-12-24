@@ -40,7 +40,7 @@ input{width:4.5rem;padding:.4rem;border:1px solid #ccd;border-radius:6px}
 </style></head><body>
 <header>HVAC Controller</header><main>
 <div class="card"><div class="big"><span id="temp">--</span>&deg;F</div>
-<div class="muted">humidity <span id="rh">--</span>% &middot; outdoor <span id="outdoor">--</span>&deg;F (<span id="osrc">-</span>)</div>
+<div class="muted">indoor sensor: <span id="isrc">-</span> &middot; humidity <span id="rh">--</span>% &middot; outdoor <span id="outdoor">--</span>&deg;F (<span id="osrc">-</span>)</div>
 <div style="margin-top:.5rem">heat-to <b><span id="hsp">--</span>&deg;</b> / cool-to <b><span id="csp">--</span>&deg;</b>
 <span class="muted">[<span id="src">-</span>]</span></div>
 <div style="margin-top:.5rem" id="relays"></div>
@@ -77,7 +77,7 @@ function setMode(m){post('/api/mode?m='+m)}
 function setHold(){post('/api/hold?heat='+hold_h.value+'&cool='+hold_c.value+'&hours='+hold_t.value)}
 async function refresh(){try{
 let s=await (await fetch('/api/status')).json();
-temp.textContent=s.temp;rh.textContent=s.rh;outdoor.textContent=s.outdoor;osrc.textContent=s.outdoorSrc;
+temp.textContent=s.temp;isrc.textContent=s.indoorSrc;rh.textContent=s.rh;outdoor.textContent=s.outdoor;osrc.textContent=s.outdoorSrc;
 hsp.textContent=s.heatSp;csp.textContent=s.coolSp;src.textContent=s.src;action.textContent=s.action;
 health.textContent=s.health;
 relays.innerHTML=s.relays.map(r=>'<span class="pill'+(r.on?' on':'')+'">'+r.n+'</span>').join('');
@@ -117,7 +117,7 @@ static void handleStatus() {
     "\"heatSp\":%.1f,\"coolSp\":%.1f,\"src\":\"%s\",\"mode\":\"%s\",\"action\":\"%s\","
     "\"relays\":[%s],\"fault\":%d,\"lockout\":%d,\"service\":%d,\"health\":%d,"
     "\"why\":\"%s\",\"rssi\":%d,\"uptime\":%lu,"
-    "\"fw\":\"%s\",\"updMode\":\"%s\",\"upd\":\"%s\",\"updAvail\":\"%s\",\"verifying\":%d,\"noReading\":%d}",
+    "\"fw\":\"%s\",\"updMode\":\"%s\",\"upd\":\"%s\",\"updAvail\":\"%s\",\"verifying\":%d,\"noReading\":%d,\"indoorSrc\":\"%s\"}",
     lastIndoorF, isnan(rh) ? -1.0f : rh, isnan(outdoor) ? -99.0f : outdoor,
     sensors_outdoorSource(), lastResolved.heatSetpointF, lastResolved.coolSetpointF,
     targetSourceName(lastResolved.source), modeName(systemMode), action, relays,
@@ -127,7 +127,7 @@ static void handleStatus() {
     (int)WiFi.RSSI(), millis() / 1000UL,
     // update strings are built from versions, numbers and esp_err names only
     FW_VERSION, ota_modeName(ota_mode()), ota_statusText(), ota_availableVersion(),
-    ota_verifying() ? 1 : 0, indoorReadingMissing ? 1 : 0);
+    ota_verifying() ? 1 : 0, indoorReadingMissing ? 1 : 0, indoorSourceName(sensors_indoorSource()));
   server.send(200, "application/json", buf);
 }
 
